@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>Drag Cable Panel</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101010;
+      color: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .board {
+      position: relative;
+      width: 100%;
+      max-width: 1000px;
+      height: 600px;
+      border-radius: 24px;
+      border: 1px solid #444;
+      background: radial-gradient(circle at top left, #222 0, #050505 60%);
+      padding: 32px 40px;
+      display: flex;
+      gap: 40px;
+      overflow: hidden;
+    }
+
+    .corner-label {
+      position: absolute;
+      right: 32px;
+      top: 24px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #555;
+      pointer-events: none;
+    }
+
+    .corner-label span {
+      color: #bbb;
+    }
+
+    /* 왼쪽 블럭 영역 */
+    .left-panel {
+      flex: 0 0 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+      z-index: 3;
+    }
+
+    .label-title {
+      font-size: 14px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #777;
+      margin-bottom: 8px;
+    }
+
+    .mode-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mode {
+      position: relative;
+      padding: 14px 16px 14px 24px;
+      border-radius: 999px;
+      border: 1px solid #444;
+      background: #151515;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      cursor: default;
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mode-label {
+      font-weight: 500;
+    }
+
+    .mode-tag {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: #777;
+    }
+
+    /* 소켓 (플러그 꽂는 구멍) */
+    .mode-socket {
+      position: absolute;
+      left: -16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid #444;
+      background: #050505;
+      box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.7);
+      transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .mode.connected {
+      border-color: var(--mode-color);
+      box-shadow: 0 0 18px var(--mode-color);
+      background: #1c1c1c;
+    }
+
+    .mode.connected .mode-socket {
+      border-color: var(--mode-color);
+      background: #111;
+      box-shadow: 0 0 12px var(--mode-color);
+    }
+
+    /* 오른쪽 네모 디자인 박스 */
+    .right-panel {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .design-box-wrapper {
+      position: relative;
+      width: 340px;
+      height: 340px;
+      border-radius: 32px;
+      background: #050505;
+      border: 1px solid #333;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.02),
+        0 30px 80px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+    }
+
+    .design-box {
+      position: absolute;
+      inset: 20px;
+      border-radius: 24px;
+      background: conic-gradient(from 180deg, #111 0deg, #222 180deg, #111 320deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.35s ease;
+    }
+
+    .design-inner {
+      width: 70%;
+      height: 70%;
+      border-radius: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.35), transparent 60%),
+        radial-gradient(circle at 80% 80%, rgba(0, 0, 0, 0.8), transparent 70%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .design-inner::after {
+      content: "DESIGN";
+      position: absolute;
+      right: 14px;
+      bottom: 10px;
+      font-size: 10px;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.68);
+    }
+
+    .design-grid {
+      position: absolute;
+      inset: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: 0.7;
+      mix-blend-mode: screen;
+    }
+
+    .design-shape {
+      position: absolute;
+      width: 60%;
+      height: 60%;
+      top: 18%;
+      left: 18%;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background:
+        radial-gradient(circle at 30% 10%, rgba(255, 255, 255, 0.7), transparent 60%),
+        radial-gradient(circle at 70% 85%, rgba(0, 0, 0, 0.9), transparent 60%);
+      mix-blend-mode: screen;
+      filter: blur(0.5px);
+    }
+
+    /* 케이블을 그릴 SVG 레이어 */
+    .cable-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .cable-svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .cable-path {
+      stroke: #333;
+      stroke-width: 3;
+      stroke-linecap: round;
+      fill: none;
+      filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.9));
+      transition: stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+
+    .cable-path.active {
+      stroke-width: 4;
+    }
+
+    /* 드래그 가능한 플러그 */
+    .plug {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid #777;
+      background: #111;
+      box-shadow:
+        0 0 0 3px rgba(255, 255, 255, 0.03),
+        0 8px 16px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      z-index: 4;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .plug::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #bbb;
+    }
+
+    .plug.dragging {
+      cursor: grabbing;
+    }
+
+    .plug.connected {
+      border-color: var(--plug-color);
+      box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--plug-color), transparent 70%),
+        0 10px 20px color-mix(in srgb, var(--plug-color), #000 70%);
+    }
+
+    @media (max-width: 900px) {
+      .board {
+        flex-direction: column;
+        height: auto;
+      }
+
+      .left-panel {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .mode {
+        flex: 1 1 calc(50% - 10px);
+      }
+
+      .design-box-wrapper {
+        width: 100%;
+        max-width: 360px;
+        height: 320px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="board" id="board">
+    <div class="corner-label">
+      PORTFOLIO <span>CABLE PANEL</span>
+    </div>
+
+    <!-- 케이블 SVG -->
+    <div class="cable-layer">
+      <svg class="cable-svg" viewBox="0 0 1000 600" preserveAspectRatio="none">
+        <path id="cable" class="cable-path" d="" />
+      </svg>
+    </div>
+
+    <!-- 드래그 플러그 -->
+    <div class="plug" id="plug"></div>
+
+    <!-- 왼쪽 모드 영역 -->
+    <aside class="left-panel">
+      <div>
+        <div class="label-title">PROJECT MODES</div>
+        <div class="mode-list">
+          <div class="mode"
+               data-mode="interaction"
+               data-color="#ff6ac1"
+               style="--mode-color:#ff6ac1;">
+            <div class="mode-socket"></div>
+            <span class="mode-label">인터랙션</span>
+            <span class="mode-tag">INTERACTION</span>
+          </div>
+
+          <div class="mode"
+               data-mode="uiux"
+               data-color="#5fd1ff"
+               style="--mode-color:#5fd1ff;">
+            <div class="mode-socket"></div>
+            <span class="mode-label">UI / UX</span>
+            <span class="mode-tag">INTERFACE</span>
+          </div>
+
+          <div class="mode"
+               data-mode="branding"
+               data-color="#ffe06a"
+               style="--mode-color:#ffe06a;">
+            <div class="mode-socket"></div>
+            <span class="mode-label">브랜딩</span>
+            <span class="mode-tag">IDENTITY</span>
+          </div>
+
+          <div class="mode"
+               data-mode="video"
+               data-color="#9cff6a"
+               style="--mode-color:#9cff6a;">
+            <div class="mode-socket"></div>
+            <span class="mode-label">영상</span>
+            <span class="mode-tag">MOTION</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 오른쪽 디자인 박스 -->
+    <section class="right-panel">
+      <div class="design-box-wrapper">
+        <div class="design-box" id="designBox">
+          <div class="design-inner">
+            <div class="design-grid"></div>
+            <div class="design-shape"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // 기본 요소들
+    const board = document.getElementById("board");
+    const plug = document.getElementById("plug");
+    const designBox = document.getElementById("designBox");
+    const cablePath = document.getElementById("cable");
+    const modes = Array.from(document.querySelectorAll(".mode"));
+
+    // 각 모드에 대응하는 소켓 정보
+    const sockets = modes.map((mode) => {
+      return {
+        modeEl: mode,
+        socketEl: mode.querySelector(".mode-socket"),
+        name: mode.dataset.mode,
+        color: mode.dataset.color
+      };
+    });
+
+    let connectedMode = null;
+    let defaultPlugPos = { left: 0, top: 0 };
+    let isDragging = false;
+
+    // 이벤트에서 clientX, clientY 추출 (마우스 + 터치 공용)
+    function getClientPos(e) {
+      if (e.touches && e.touches[0]) {
+        return {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY
+        };
+      }
+      return {
+        x: e.clientX,
+        y: e.clientY
+      };
+    }
+
+    // 케이블 path 업데이트 (디자인 박스 → 플러그)
+    function updateCablePath() {
+      const boardRect = board.getBoundingClientRect();
+      const designRect = designBox.getBoundingClientRect();
+      const plugRect = plug.getBoundingClientRect();
+
+      // 디자인 박스 왼쪽 중앙에서 시작
+      const x1 = designRect.left - boardRect.left;
+      const y1 = designRect.top - boardRect.top + designRect.height / 2;
+
+      // 플러그 중심
+      const x2 = plugRect.left - boardRect.left + plugRect.width / 2;
+      const y2 = plugRect.top - boardRect.top + plugRect.height / 2;
+
+      const midX = (x1 + x2) / 2;
+
+      const d = `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+      cablePath.setAttribute("d", d);
+    }
+
+    // 플러그 기본 위치를 디자인 박스 아래쪽에 세팅
+    function setDefaultPlugPosition() {
+      const boardRect = board.getBoundingClientRect();
+      const designRect = designBox.getBoundingClientRect();
+      const plugSize = plug.offsetWidth || 26;
+
+      const left =
+        designRect.right -
+        boardRect.left -
+        plugSize * 1.4;
+      const top =
+        designRect.bottom -
+        boardRect.top -
+        plugSize * 0.2;
+
+      plug.style.left = `${left}px`;
+      plug.style.top = `${top}px`;
+
+      defaultPlugPos.left = left;
+      defaultPlugPos.top = top;
+
+      updateCablePath();
+    }
+
+    // 디자인 박스를 흑백 기본 상태로
+    function resetDesign() {
+      designBox.style.background =
+        "conic-gradient(from 180deg, #111 0deg, #222 180deg, #111 320deg)";
+      designBox.style.boxShadow = "0 30px 80px rgba(0,0,0,0.9)";
+      designBox.style.transform = "translateY(0)";
+      cablePath.classList.remove("active");
+      cablePath.style.stroke = "#333";
+    }
+
+    // 특정 모드로 "불 켜기"
+    function applyModeDesign(modeName, color) {
+      resetDesign();
+
+      designBox.style.background = `
+        radial-gradient(circle at 20% 10%, ${color}55, transparent 55%),
+        radial-gradient(circle at 80% 80%, ${color}30, transparent 60%),
+        conic-gradient(from 180deg, #111 0deg, #222 180deg, #111 320deg)
+      `;
+      designBox.style.boxShadow = `0 30px 80px ${color}55`;
+      designBox.style.transform = "translateY(-4px)";
+
+      cablePath.classList.add("active");
+      cablePath.style.stroke = color;
+
+      modes.forEach((m) => m.classList.remove("connected"));
+      const target = sockets.find((s) => s.name === modeName);
+      if (target) {
+        target.modeEl.classList.add("connected");
+      }
+    }
+
+    // 연결/플러그 상태 초기화
+    function resetConnection() {
+      connectedMode = null;
+      plug.classList.remove("connected");
+      plug.style.removeProperty("--plug-color");
+      modes.forEach((m) => m.classList.remove("connected"));
+      resetDesign();
+      setDefaultPlugPosition();
+    }
+
+    // 드롭 시 소켓과의 거리 확인 → 연결 여부 결정
+    function handleDrop() {
+      const boardRect = board.getBoundingClientRect();
+      const plugRect = plug.getBoundingClientRect();
+
+      const plugCenter = {
+        x: plugRect.left - boardRect.left + plugRect.width / 2,
+        y: plugRect.top - boardRect.top + plugRect.height / 2
+      };
+
+      let closest = null;
+      let minDist = Infinity;
+
+      sockets.forEach((s) => {
+        const r = s.socketEl.getBoundingClientRect();
+        const cx = r.left - boardRect.left + r.width / 2;
+        const cy = r.top - boardRect.top + r.height / 2;
+        const dx = plugCenter.x - cx;
+        const dy = plugCenter.y - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = {
+            info: s,
+            cx,
+            cy
+          };
+        }
+      });
+
+      const threshold = 40; // 이 거리 안이면 "꽂혔다"로 인식
+
+      if (closest && minDist < threshold) {
+        const plugSize = plug.offsetWidth || 26;
+        const left = closest.cx - plugSize / 2;
+        const top = closest.cy - plugSize / 2;
+
+        plug.style.left = `${left}px`;
+        plug.style.top = `${top}px`;
+
+        connectedMode = closest.info.name;
+        plug.style.setProperty("--plug-color", closest.info.color);
+        plug.classList.add("connected");
+
+        applyModeDesign(closest.info.name, closest.info.color);
+        updateCablePath();
+      } else {
+        // 아무 소켓에도 가까이 있지 않으면 원위치 + 흑백
+        resetConnection();
+      }
+    }
+
+    // 드래그 시작
+    function startDrag(e) {
+      e.preventDefault();
+      isDragging = true;
+      plug.classList.add("dragging");
+
+      document.addEventListener("mousemove", onDragMove);
+      document.addEventListener("mouseup", stopDrag);
+      document.addEventListener("touchmove", onDragMove, { passive: false });
+      document.addEventListener("touchend", stopDrag);
+    }
+
+    // 드래그 중
+    function onDragMove(e) {
+      if (!isDragging) return;
+      e.preventDefault();
+
+      const { x, y } = getClientPos(e);
+      const boardRect = board.getBoundingClientRect();
+      const plugSize = plug.offsetWidth || 26;
+
+      let left = x - boardRect.left - plugSize / 2;
+      let top = y - boardRect.top - plugSize / 2;
+
+      // 플러그가 보드 밖으로 안 나가게 제한
+      left = Math.max(-plugSize / 2, Math.min(boardRect.width - plugSize / 2, left));
+      top = Math.max(-plugSize / 2, Math.min(boardRect.height - plugSize / 2, top));
+
+      plug.style.left = `${left}px`;
+      plug.style.top = `${top}px`;
+
+      updateCablePath();
+    }
+
+    // 드래그 종료
+    function stopDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      plug.classList.remove("dragging");
+
+      document.removeEventListener("mousemove", onDragMove);
+      document.removeEventListener("mouseup", stopDrag);
+      document.removeEventListener("touchmove", onDragMove);
+      document.removeEventListener("touchend", stopDrag);
+
+      handleDrop();
+    }
+
+    // 초기 세팅
+    window.addEventListener("load", () => {
+      resetDesign();
+      setDefaultPlugPosition();
+    });
+
+    window.addEventListener("resize", () => {
+      // 레이아웃이 바뀌면 케이블 다시 계산
+      if (!connectedMode) {
+        setDefaultPlugPosition();
+      } else {
+        updateCablePath();
+      }
+    });
+
+    plug.addEventListener("mousedown", startDrag);
+    plug.addEventListener("touchstart", startDrag, { passive: false });
+  </script>
+</body>
+[  ] </html>
